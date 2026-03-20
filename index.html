@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Baimak-Market — Цифровая витрина</title>
+    
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        :root { 
+            --primary: #27ae60; 
+            --bg: #f4f7f6; 
+            --text: #2c3e50;
+            --card-bg: #ffffff;
+        }
+
+        /* Класс для темной темы */
+        .dark-mode { 
+            --bg: #1a1a1a; 
+            --text: #ecf0f1;
+            --card-bg: #2d2d2d;
+        }
+        
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            margin: 0; 
+            transition: background 0.3s, color 0.3s;
+            background-color: var(--bg); 
+            color: var(--text); 
+        }
+
+        header { 
+            background: var(--card-bg); 
+            padding: 15px 5%; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .container { 
+            padding: 40px 5%; 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); 
+            gap: 25px; 
+        }
+
+        .card { 
+            background: var(--card-bg); 
+            border-radius: 15px; 
+            padding: 25px; 
+            text-align: center; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05); 
+            transition: 0.3s;
+            border: 1px solid rgba(127, 127, 127, 0.1);
+        }
+
+        .product-icon { font-size: 60px; margin-bottom: 10px; display: block; }
+        .price { font-size: 22px; font-weight: bold; color: var(--primary); margin: 10px 0; }
+
+        .btn { 
+            background: var(--primary); 
+            color: white; 
+            border: none; 
+            padding: 10px 20px; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-weight: bold;
+        }
+
+        table { width: 100%; border-collapse: collapse; background: var(--card-bg); margin-top: 20px; color: var(--text); }
+        th, td { padding: 12px; border: 1px solid #444; text-align: left; }
+
+        .modal { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.8); display: flex; 
+            justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-content { 
+            background: var(--card-bg); 
+            padding: 30px; 
+            border-radius: 20px; 
+            width: 320px; 
+            color: var(--text);
+        }
+
+        input { width: 100%; padding: 10px; margin: 10px 0; border-radius: 5px; border: 1px solid #ccc; box-sizing: border-box; background: white; color: black; }
+        footer { background: #2c3e50; color: white; text-align: center; padding: 20px; margin-top: 50px; }
+    </style>
+</head>
+<body id="body-tag">
+    <div id="app">
+        <header>
+            <div style="font-size: 22px; font-weight: bold; color: var(--primary);">Baimak-Market 🚜</div>
+            <div>
+                <button @click="toggleTheme" class="btn" style="background: #34495e; margin-right: 10px;">{{ isDark ? '☀️ Светлая' : '🌙 Темная' }}</button>
+                <button @click="isAdmin ? isAdmin = false : showLogin = true" class="btn">
+                    {{ isAdmin ? 'На сайт' : 'Войти' }}
+                </button>
+            </div>
+        </header>
+
+        <div v-if="!isAdmin">
+            <h1 style="text-align: center; margin-top: 30px;">Продукты из Баймака</h1>
+            <div class="container">
+                <div v-for="p in products" :key="p.id" class="card">
+                    <span class="product-icon">{{ p.icon }}</span>
+                    <h3>{{ p.name }}</h3>
+                    <div class="price">{{ p.price }} ₽</div><button class="btn" @click="openOrder(p)">Заказать</button>
+                </div>
+            </div>
+        </div>
+
+        <div v-if="isAdmin" style="padding: 40px 5%;">
+            <h2>📦 Все заявки (Панель администратора)</h2>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Имя</th>
+                            <th>Телефон</th>
+                            <th>Товар</th>
+                            <th>Дата</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="o in orders">
+                            <td>{{ o.name }}</td>
+                            <td>{{ o.phone }}</td>
+                            <td>{{ o.product }}</td>
+                            <td>{{ o.date }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div v-if="showOrder" class="modal" @click.self="showOrder = false">
+            <div class="modal-content">
+                <h3>Заявка на {{ selectedProduct.name }}</h3>
+                <input v-model="form.name" placeholder="Ваше имя">
+                <input v-model="form.phone" placeholder="Ваш телефон">
+                <button class="btn" @click="sendOrder" style="width: 100%;">Подтвердить</button>
+                <button @click="showOrder = false" style="background:none; border:none; color:gray; cursor:pointer; margin-top:10px; width: 100%;">Отмена</button>
+            </div>
+        </div>
+
+        <div v-if="showLogin" class="modal" @click.self="showLogin = false">
+            <div class="modal-content">
+                <h3>Вход для админа</h3>
+                <input v-model="pass" type="password" placeholder="Пароль (admin)">
+                <button class="btn" @click="login" style="width: 100%;">Войти</button>
+            </div>
+        </div>
+
+        <footer>
+            <p>Baimak-Market 2026 | Цифровые технологии в бизнесе</p>
+            <p style="font-size: 12px; opacity: 0.7;">г. Баймак — г. Уфа. Прямые поставки.</p>
+        </footer>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+        createApp({
+            data() {
+                return {
+                    isDark: false,
+                    isAdmin: false,
+                    showLogin: false,
+                    showOrder: false,
+                    selectedProduct: null,
+                    pass: '',
+                    form: { name: '', phone: '' },
+                    products: [
+                        { id: 1, name: 'Мёд Липовый', price: 850, icon: '🍯' },
+                        { id: 2, name: 'Кумыс', price: 250, icon: '🥛' },
+                        { id: 3, name: 'Конина вяленая', price: 1500, icon: '🥩' },
+                        { id: 4, name: 'Картофель', price: 45, icon: '🥔' }
+                    ],
+                    orders: JSON.parse(localStorage.getItem('baimak_final_orders') || '[]')
+                }
+            },
+            methods: {
+                toggleTheme() {
+                    this.isDark = !this.isDark;
+                    document.getElementById('body-tag').classList.toggle('dark-mode');
+                },
+                openOrder(p) {
+                    this.selectedProduct = p;
+                    this.showOrder = true;
+                },
+                sendOrder() {
+                    if (!this.form.name || !this.form.phone) return alert('Заполните данные!');
+                    const newOrder = {
+                        name: this.form.name,
+                        phone: this.form.phone,
+                        product: this.selectedProduct.name,
+                        date: new Date().toLocaleString()
+                    };
+                    this.orders.push(newOrder);
+                    localStorage.setItem('baimak_final_orders', JSON.stringify(this.orders));
+                    confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                    alert('Заказ успешно принят!');
+                    this.showOrder = false;
+                    this.form = { name: '', phone: '' };
+                },
+                login() {
+                    if (this.pass === 'admin') {
+                        this.isAdmin = true;
+                        this.showLogin = false;
+                        this.pass = '';
+                    } else {
+                        alert('Неверный пароль!');
+                    }
+                }
+            }
+        }).mount('#app')
+    </script>
+</body>
+</html>
